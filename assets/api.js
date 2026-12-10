@@ -237,6 +237,14 @@
       },
       async myContacts() { return me ? (unwrap(await sb.from('profile_contacts').select('*').eq('user_id', me.id).maybeSingle()) || {}) : {}; },
       async updateProfile(p) { await rpc('update_profile', { p }); await loadMe(); },
+      botLinks: () => rpc('bot_links'),
+      botDestinations: {
+        telegram: /^[A-Za-z0-9_]{5,32}$/.test(cfg.TELEGRAM_BOT_USERNAME || '') ? 'https://t.me/' + cfg.TELEGRAM_BOT_USERNAME : '',
+        discord: /^[0-9]{17,21}$/.test(cfg.DISCORD_APPLICATION_ID || '')
+          ? 'https://discord.com/oauth2/authorize?client_id=' + cfg.DISCORD_APPLICATION_ID + '&scope=bot%20applications.commands&permissions=0' : '',
+      },
+      botCode: platform => rpc('bot_link_code', { p_platform: platform }),
+      botUnlink: platform => rpc('bot_unlink', { p_platform: platform }),
       async leaderboard() {
         return unwrap(await sb.from('player_stats').select('*').gt('matches', 0).order('points', { ascending: false }).order('wins', { ascending: false }).limit(200));
       },
