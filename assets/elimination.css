@@ -1,0 +1,74 @@
+.elimination-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+}
+.elimination {
+  position: fixed;
+  inset: 0;
+  width: min(660px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  background: var(--bg2);
+  color: var(--text);
+  box-shadow: 0 0 38px #a08dff20;
+  overflow: auto;
+}
+.elimination::backdrop { background: #07070bed; }
+.elimination-head, .elimination-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.elimination-head h2 { font-size: clamp(18px, 4vw, 23px); }
+.elimination-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 3vw, 25px);
+  min-height: clamp(200px, 45vh, 360px);
+  margin: 14px 0;
+  padding: 12px;
+  overflow: hidden;
+  container-type: inline-size;
+  background: radial-gradient(ellipse at center, #17132a 0, #09080e 63%, #050507);
+  border: 1px solid var(--line);
+}
+.elimination-stage pre {
+  font: 700 clamp(5px, 1.65cqw, 12px)/1 var(--mono, monospace);
+  white-space: pre;
+}
+.elimination-stage [data-art] { color: #e2d9ff; }
+.elimination-stage [data-caption] { color: #72fce5; }
+.elimination-stage[data-phase="front"] [data-art] { animation: elimination-approach 650ms cubic-bezier(.15,.55,.42,1) both; }
+.elimination-stage[data-phase="shot"] [data-art] { color: #e6d9fd; }
+.elimination-stage[data-phase="over"] [data-caption] {
+  font-size: clamp(7px, 3.2cqw, 19px);
+  color: #a895ff;
+  text-shadow: 0 0 10px #aa85ff55;
+}
+.elimination-controls { justify-content: flex-end; }
+.elimination .btn[hidden] { display: none; }
+@keyframes elimination-approach { from { transform: scale(.7); } to { transform: scale(1.38); } }
+@media (max-width: 550px) {
+  .elimination { padding: 12px; }
+  .elimination-stage { flex-direction: column; min-height: 255px; }
+  .elimination-stage pre { font-size: clamp(6px, 2.85cqw, 11px); }
+  .elimination .btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .elimination-stage[data-phase="front"] [data-art] { animation: none; }
+}

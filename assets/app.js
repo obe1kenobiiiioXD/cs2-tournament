@@ -463,6 +463,7 @@
     if (!sameT) app.innerHTML = '<section class="t-head sk"><div class="wrap in"><i></i><i class="l"></i><i class="s"></i></div></section>';
     let data;
     try { data = await api.getTournament(id); } catch (e) { app.innerHTML = `<div class="wrap section"><div class="notice bad">${esc(e.message)}</div></div>`; return; }
+    if (lastRoute !== 't/' + id) return;
     if (!data) { app.innerHTML = `<div class="wrap section"><div class="empty"><div class="head">Турнир не найден</div>Возможно, он ещё на модерации или был удалён.<div style="margin-top:16px"><a class="btn" href="#/">К списку турниров</a></div></div></div>`; return; }
     tCache = data;
     drawTournament(tab, matchId);
@@ -472,7 +473,7 @@
       clearTimeout(pending);
       pending = setTimeout(async () => {
         const fresh = await api.getTournament(id).catch(() => null);
-        if (!fresh || !location.hash.startsWith('#/t/' + id)) return;
+        if (!fresh || lastRoute !== 't/' + id) return;
         tCache = fresh;
         const [, , c, d] = location.hash.replace(/^#\/?/, '').split('/');
         if (document.activeElement && document.activeElement.matches('input,textarea,select') && !$('#modal')) return;
@@ -492,6 +493,9 @@
 
   function drawTournament(tab, matchId, soft) {
     const c = ctx(), { t, teams, matches, me, myTeam, canManage } = c;
+    const scene = window.OrganizmElimination;
+    const outcome = scene?.resultFor(t, matches, myTeam?.id);
+    const showLoss = replay => scene.show({ profileId: me.id, tournamentId: t.id, outcome, replay });
     if (tab !== 'manage' || canManage) tCache._tab = tab; else tab = 'overview';
     const tabs = [['overview', 'Обзор'], ['teams', t.mode === '1v1' ? 'Участники' : 'Команды', teams.length], ['bracket', 'Сетка'], ['matches', 'Матчи'], ['news', 'Анонсы', tCache.announcements.length]];
     if (canManage) tabs.push(['manage', 'Управление']);
@@ -518,7 +522,7 @@
         </div>
         <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#/t/${esc(t.id)}/${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</a>`).join('')}</nav>
       </div></section>
-      <section class="section" style="padding-top:24px"><div class="wrap" id="tbody"></div></section>`;
+      <section class="section" style="padding-top:24px"><div class="wrap" id="tbody">${outcome ? '<div class="elimination-summary"><b>Вы выбыли из турнира</b><button type="button" class="btn sm" id="replay-loss">Повторить сцену</button></div>' : ''}</div></section>`;
     const body = $('#tbody');
     if (t.status !== 'published' && canManage) {
       body.insertAdjacentHTML('beforebegin', '');
@@ -532,6 +536,10 @@
     bindCta(c);
     if (soft) window.scrollTo(0, scrollY);
     if (matchId) openMatch(matchId); else if ($('#modal') && $('#modal').dataset.match) closeModal(true);
+    if (outcome) {
+      $('#replay-loss')?.addEventListener('click', () => showLoss(true));
+      showLoss(false);
+    } else scene?.close();
   }
 
   function ctaHtml(c, champion) {
@@ -1171,6 +1179,7 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     const [a, b, c, d] = parts;
     const key = a === 't' ? 't/' + b : parts.join('/');
+    if (key !== lastRoute) window.OrganizmElimination?.close();
     if (unsub && key !== lastRoute) { unsub(); unsub = null; }
     if (!(a === 't' && c === 'm') && $('#modal')) closeModal(true);
     const switching = key !== lastRoute;
