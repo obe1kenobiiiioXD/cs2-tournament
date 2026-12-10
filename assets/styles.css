@@ -9,7 +9,7 @@
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; }
 body { background: var(--bg); color: var(--text); font: 400 15px/1.55 var(--body); min-height: 100vh; display: flex; flex-direction: column; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -503,7 +503,6 @@ label.btn { cursor: pointer; }
 }
 .stats div { display: flex; flex-direction: row-reverse; gap: 7px; color: var(--muted); font-size: 13px; }
 .stats b { color: var(--text); font-size: inherit; font-variant-numeric: tabular-nums; }
-.catalog { scroll-margin-top: 68px; }
 .catalog h2 { font: 650 clamp(25px, 3vw, 34px)/1.15 var(--body); letter-spacing: -.04em; margin-bottom: 16px; }
 .catalog .filters { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .catalog .seg button { min-height: 32px; }
@@ -539,4 +538,34 @@ label.btn { cursor: pointer; }
   .tcard { transition: none; }
   .tcard:hover { transform: none; }
   .badge.live::before { animation: none; }
+}
+
+/* ---------- клавиатура и мобильные элементы управления ---------- */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 60;
+  padding: 10px 16px;
+  transform: translateY(calc(-100% - 12px));
+  border-radius: var(--r);
+  background: var(--accent);
+  color: #141210;
+  font-weight: 600;
+}
+.skip-link:focus { transform: none; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .top .burger, .top .btn.steam.sm { min-width: 44px; min-height: 44px; }
+  nav.main a { min-height: 44px; }
+  .catalog .seg button, .catalog .filters .search input, .catalog .filters select { min-height: 44px; }
+  .catalog .filters .search svg { top: 13px; }
 }

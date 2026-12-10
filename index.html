@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
+<a class="skip-link" href="#app">К основному содержимому</a>
 <div class="demo-bar hidden" id="demoBar"></div>
 <header class="top">
   <div class="wrap top-in">
@@ -25,11 +26,11 @@
       <a href="#/admin" data-s="admin" id="navAdmin" class="hidden">Модерация <span class="count hidden" id="pendCount">0</span></a>
     </nav>
     <div class="user-area" id="userArea"></div>
-    <button class="burger" id="burger" aria-label="Меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="burger" id="burger" aria-label="Меню" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
 </header>
 
-<main id="app"><div class="loader">Загрузка…</div></main>
+<main id="app" tabindex="-1"><div class="loader">Загрузка…</div></main>
 
 <footer><div class="wrap">
   <span>Organizm — платформа турниров по Counter-Strike 2 для сообщества</span>

@@ -207,8 +207,35 @@
       api.listTournaments('pending').then(l => { const c = $('#pendCount'); c.textContent = l.length; c.classList.toggle('hidden', !l.length); }).catch(() => {});
     }
   }
-  document.addEventListener('click', () => { const m = $('#meMenu'); if (m) m.classList.remove('open'); $('nav.main').classList.remove('open'); });
-  $('#burger').onclick = e => { e.stopPropagation(); $('nav.main').classList.toggle('open'); };
+  const navigation = $('#nav');
+  const menuButton = $('#burger');
+  function setNavigationOpen(open) {
+    navigation.classList.toggle('open', open);
+    menuButton.setAttribute('aria-expanded', String(open));
+  }
+  $('.skip-link').onclick = event => {
+    event.preventDefault();
+    app.focus({ preventScroll: true });
+    app.scrollIntoView();
+  };
+  document.addEventListener('click', () => {
+    $('#meMenu')?.classList.remove('open');
+    setNavigationOpen(false);
+  });
+  menuButton.onclick = event => {
+    event.stopPropagation();
+    const open = !navigation.classList.contains('open');
+    setNavigationOpen(open);
+    if (open && event.detail === 0) navigation.querySelector('a').focus();
+  };
+  navigation.addEventListener('focusout', event => {
+    if (!navigation.contains(event.relatedTarget) && event.relatedTarget !== menuButton) setNavigationOpen(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !navigation.classList.contains('open')) return;
+    setNavigationOpen(false);
+    menuButton.focus();
+  });
 
   // =================== главная (каталог) ===================
   const homeState = { q: '', filter: 'actual', mode: '' };
@@ -237,7 +264,8 @@
           <div class="search">${I.search}<input type="search" id="q" aria-label="Поиск турниров" placeholder="Турнир или организатор" value="${esc(homeState.q)}"></div>
           <select id="fmode" aria-label="Формат турнира"><option value="">Любой формат</option><option value="5v5">5 на 5</option><option value="2v2">2 на 2</option><option value="1v1">1 на 1</option></select>
         </div>
-        <div id="grid">${skeleton()}</div>
+        <p id="catalog-status" class="sr-only" role="status"></p>
+        <div id="grid" aria-busy="true">${skeleton()}</div>
       </div></section>`;
     setTitle('');
     $('#toList').onclick = e => {
@@ -249,7 +277,17 @@
     $('#fmode').value = homeState.mode;
     api.stats().then(s => { const b = $$('#stats b'); if (b.length) { b[0].textContent = s.tournaments; b[1].textContent = s.teams; b[2].textContent = s.players; } }).catch(() => {});
     let list = [];
-    try { list = await api.listTournaments('public'); } catch (e) { $('#grid').innerHTML = `<div class="notice bad">Не удалось загрузить турниры: ${esc(e.message)}</div>`; return; }
+    const grid = $('#grid');
+    const status = $('#catalog-status');
+    try {
+      list = await api.listTournaments('public');
+    } catch (e) {
+      grid.innerHTML = `<div class="notice bad" role="alert">Не удалось загрузить турниры: ${esc(e.message)}</div>`;
+      return;
+    } finally {
+      grid.setAttribute('aria-busy', 'false');
+    }
+    if (!grid.isConnected) return;
     const draw = () => {
       $$('#fseg button').forEach(button => {
         const selected = button.dataset.f === homeState.filter;
@@ -264,7 +302,8 @@
       if (f === 'live') l = l.filter(t => t.stage === 'ongoing');
       if (f === 'past') l = l.filter(t => ['finished', 'cancelled'].includes(t.stage)).reverse();
       if (f === 'actual') l.sort((a, b) => (b.stage === 'ongoing') - (a.stage === 'ongoing') || a.starts_at.localeCompare(b.starts_at));
-      $('#grid').innerHTML = l.length ? `<div class="tgrid">${l.map(tcard).join('')}</div>`
+      status.textContent = 'Найдено: ' + plural(l.length, 'турнир', 'турнира', 'турниров');
+      grid.innerHTML = l.length ? `<div class="tgrid">${l.map(tcard).join('')}</div>`
         : `<div class="empty"><div class="head">Турниров не найдено</div>Попробуйте другой фильтр — или <a href="#/create" style="color:var(--accent)">создайте свой турнир</a>.</div>`;
     };
     $('#q').oninput = e => { homeState.q = e.target.value; draw(); };
