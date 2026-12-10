@@ -326,7 +326,10 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   .logo { font-size: 18px; }
   .btn.steam.sm { padding: 0 10px; font-size: 12.5px; }
 }
-@media (max-width: 380px) { .btn.steam.sm { font-size: 0; gap: 0; } .btn.steam.sm svg { width: 20px; height: 20px; } }
+@media (max-width: 420px) {
+  .top .btn.steam.sm { width: 40px; height: 40px; font-size: 0; gap: 0; }
+  .top .btn.steam.sm svg { width: 20px; height: 20px; }
+}
 
 /* ---------- v2: дашборд, рейтинг, сетки, агенты ---------- */
 .cd { font-variant-numeric: tabular-nums; }
