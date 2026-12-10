@@ -207,42 +207,93 @@
       api.listTournaments('pending').then(l => { const c = $('#pendCount'); c.textContent = l.length; c.classList.toggle('hidden', !l.length); }).catch(() => {});
     }
   }
-  document.addEventListener('click', () => { const m = $('#meMenu'); if (m) m.classList.remove('open'); $('nav.main').classList.remove('open'); });
-  $('#burger').onclick = e => { e.stopPropagation(); $('nav.main').classList.toggle('open'); };
+  const navigation = $('#nav');
+  const menuButton = $('#burger');
+  function setNavigationOpen(open) {
+    navigation.classList.toggle('open', open);
+    menuButton.setAttribute('aria-expanded', String(open));
+  }
+  $('.skip-link').onclick = event => {
+    event.preventDefault();
+    app.focus({ preventScroll: true });
+    app.scrollIntoView();
+  };
+  document.addEventListener('click', () => {
+    $('#meMenu')?.classList.remove('open');
+    setNavigationOpen(false);
+  });
+  menuButton.onclick = event => {
+    event.stopPropagation();
+    const open = !navigation.classList.contains('open');
+    setNavigationOpen(open);
+    if (open && event.detail === 0) navigation.querySelector('a').focus();
+  };
+  navigation.addEventListener('focusout', event => {
+    if (!navigation.contains(event.relatedTarget) && event.relatedTarget !== menuButton) setNavigationOpen(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !navigation.classList.contains('open')) return;
+    setNavigationOpen(false);
+    menuButton.focus();
+  });
 
   // =================== главная (каталог) ===================
   const homeState = { q: '', filter: 'actual', mode: '' };
   async function viewHome() {
     app.innerHTML = `
-      <section class="hero"><div class="wrap hero-in">
-        <div>
-          <div class="kicker">Платформа турниров CS2</div>
-          <h1>Все турниры по <span>CS2</span> в одном месте</h1>
-          <p>Находи турниры от организаторов сообщества, собирай команду и регистрируйся в пару кликов. Вход — через Steam, без паролей и анкет.</p>
-          <div class="row"><a class="btn pri lg" href="#/" id="toList">Найти турнир</a><a class="btn lg" href="#/create">${I.plus}Провести свой турнир</a></div>
+      <section class="hero" aria-labelledby="home-title"><div class="wrap hero-in">
+        <div class="hero-copy">
+          <h1 id="home-title">Турниры по CS2</h1>
+          <p>Выбери турнир сообщества и заяви команду через Steam.</p>
+          <div class="row"><a class="btn pri lg" href="#/" id="toList">Найти турнир <span aria-hidden="true">↓</span></a><a class="btn lg" href="#/create">${I.plus}Создать турнир</a></div>
         </div>
-        <div class="stats" id="stats"><div><b>—</b><span>турниров</span></div><div><b>—</b><span>команд</span></div><div><b>—</b><span>игроков</span></div></div>
+        <div class="hero-photo" aria-hidden="true"></div>
+        <dl class="stats" id="stats">
+          <div><dt>Турниры</dt><dd><b>—</b></dd></div>
+          <div><dt>Команды</dt><dd><b>—</b></dd></div>
+          <div><dt>Игроки</dt><dd><b>—</b></dd></div>
+        </dl>
       </div></section>
       <section class="section dash hidden" id="dash"><div class="wrap" id="dashIn"></div></section>
-      <section class="section" id="list"><div class="wrap">
+      <section class="section catalog" id="list" aria-labelledby="catalog-title"><div class="wrap">
+        <h2 id="catalog-title" tabindex="-1">Каталог турниров</h2>
         <div class="filters">
-          <div class="search">${I.search}<input type="search" id="q" placeholder="Название турнира или организатор" value="${esc(homeState.q)}"></div>
-          <div class="seg" id="fseg">
+          <div class="seg" id="fseg" role="group" aria-label="Статус турнира">
             <button data-f="actual">Актуальные</button><button data-f="reg">Регистрация</button><button data-f="live">Идут</button><button data-f="past">Прошедшие</button>
           </div>
-          <select id="fmode"><option value="">Любой формат</option><option value="5v5">5 на 5</option><option value="2v2">2 на 2</option><option value="1v1">1 на 1</option></select>
+          <div class="search">${I.search}<input type="search" id="q" aria-label="Поиск турниров" placeholder="Турнир или организатор" value="${esc(homeState.q)}"></div>
+          <select id="fmode" aria-label="Формат турнира"><option value="">Любой формат</option><option value="5v5">5 на 5</option><option value="2v2">2 на 2</option><option value="1v1">1 на 1</option></select>
         </div>
-        <div id="grid">${skeleton()}</div>
+        <p id="catalog-status" class="sr-only" role="status"></p>
+        <div id="grid" aria-busy="true">${skeleton()}</div>
       </div></section>`;
     setTitle('');
-    $('#toList').onclick = e => { e.preventDefault(); $('#list').scrollIntoView(); };
+    $('#toList').onclick = e => {
+      e.preventDefault();
+      $('#catalog-title').focus({ preventScroll: true });
+      $('#list').scrollIntoView();
+    };
     if (api.me) drawDashboard();
     $('#fmode').value = homeState.mode;
     api.stats().then(s => { const b = $$('#stats b'); if (b.length) { b[0].textContent = s.tournaments; b[1].textContent = s.teams; b[2].textContent = s.players; } }).catch(() => {});
     let list = [];
-    try { list = await api.listTournaments('public'); } catch (e) { $('#grid').innerHTML = `<div class="notice bad">Не удалось загрузить турниры: ${esc(e.message)}</div>`; return; }
+    const grid = $('#grid');
+    const status = $('#catalog-status');
+    try {
+      list = await api.listTournaments('public');
+    } catch (e) {
+      grid.innerHTML = `<div class="notice bad" role="alert">Не удалось загрузить турниры: ${esc(e.message)}</div>`;
+      return;
+    } finally {
+      grid.setAttribute('aria-busy', 'false');
+    }
+    if (!grid.isConnected) return;
     const draw = () => {
-      $$('#fseg button').forEach(b => b.classList.toggle('on', b.dataset.f === homeState.filter));
+      $$('#fseg button').forEach(button => {
+        const selected = button.dataset.f === homeState.filter;
+        button.classList.toggle('on', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
       const q = homeState.q.trim().toLowerCase();
       let l = list.filter(t => (!q || t.title.toLowerCase().includes(q) || (t.organizer_nickname || '').toLowerCase().includes(q)) && (!homeState.mode || t.mode === homeState.mode));
       const f = homeState.filter;
@@ -251,7 +302,8 @@
       if (f === 'live') l = l.filter(t => t.stage === 'ongoing');
       if (f === 'past') l = l.filter(t => ['finished', 'cancelled'].includes(t.stage)).reverse();
       if (f === 'actual') l.sort((a, b) => (b.stage === 'ongoing') - (a.stage === 'ongoing') || a.starts_at.localeCompare(b.starts_at));
-      $('#grid').innerHTML = l.length ? `<div class="tgrid">${l.map(tcard).join('')}</div>`
+      status.textContent = 'Найдено: ' + plural(l.length, 'турнир', 'турнира', 'турниров');
+      grid.innerHTML = l.length ? `<div class="tgrid">${l.map(tcard).join('')}</div>`
         : `<div class="empty"><div class="head">Турниров не найдено</div>Попробуйте другой фильтр — или <a href="#/create" style="color:var(--accent)">создайте свой турнир</a>.</div>`;
     };
     $('#q').oninput = e => { homeState.q = e.target.value; draw(); };
@@ -261,8 +313,8 @@
   }
   function tcard(t) {
     const pct = Math.min(100, Math.round(t.teams_count / t.max_teams * 100));
-    return `<a class="tcard" href="#/t/${esc(t.id)}">
-      <div class="ban">${banner(t)}<div class="bdg">${stageBadge(t)}</div><span class="badge mode">${esc(t.mode)}</span></div>
+    return `<a class="tcard${t.banner_url ? ' has-cover' : ''}" href="#/t/${esc(t.id)}">
+      <div class="ban">${t.banner_url ? banner(t) : ''}<div class="bdg">${stageBadge(t)}</div><span class="badge mode">${esc(t.mode)}</span></div>
       <div class="body">
         <h3>${esc(t.title)}</h3>
         <div class="facts">
