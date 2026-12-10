@@ -214,35 +214,51 @@
   const homeState = { q: '', filter: 'actual', mode: '' };
   async function viewHome() {
     app.innerHTML = `
-      <section class="hero"><div class="wrap hero-in">
-        <div>
-          <div class="kicker">Платформа турниров CS2</div>
-          <h1>Все турниры по <span>CS2</span> в одном месте</h1>
-          <p>Находи турниры от организаторов сообщества, собирай команду и регистрируйся в пару кликов. Вход — через Steam, без паролей и анкет.</p>
-          <div class="row"><a class="btn pri lg" href="#/" id="toList">Найти турнир</a><a class="btn lg" href="#/create">${I.plus}Провести свой турнир</a></div>
+      <section class="hero" aria-labelledby="home-title"><div class="wrap hero-in">
+        <div class="hero-copy">
+          <div class="kicker">Counter-Strike 2</div>
+          <h1 id="home-title">Турниры <span>CS2</span></h1>
+          <p>Выбери турнир сообщества, собери команду и зарегистрируйся через Steam.</p>
+          <div class="row"><a class="btn pri lg" href="#/" id="toList">Найти турнир <span aria-hidden="true">↓</span></a><a class="btn lg" href="#/create">${I.plus}Создать турнир</a></div>
         </div>
-        <div class="stats" id="stats"><div><b>—</b><span>турниров</span></div><div><b>—</b><span>команд</span></div><div><b>—</b><span>игроков</span></div></div>
+        <div class="hero-monitor">
+          <div class="hero-radar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <dl class="stats" id="stats">
+            <div><dt>Турниры</dt><dd><b>—</b></dd></div>
+            <div><dt>Команды</dt><dd><b>—</b></dd></div>
+            <div><dt>Игроки</dt><dd><b>—</b></dd></div>
+          </dl>
+        </div>
       </div></section>
       <section class="section dash hidden" id="dash"><div class="wrap" id="dashIn"></div></section>
-      <section class="section" id="list"><div class="wrap">
+      <section class="section catalog" id="list" aria-labelledby="catalog-title"><div class="wrap">
+        <h2 id="catalog-title" tabindex="-1">Каталог турниров</h2>
         <div class="filters">
-          <div class="search">${I.search}<input type="search" id="q" placeholder="Название турнира или организатор" value="${esc(homeState.q)}"></div>
-          <div class="seg" id="fseg">
+          <div class="seg" id="fseg" role="group" aria-label="Статус турнира">
             <button data-f="actual">Актуальные</button><button data-f="reg">Регистрация</button><button data-f="live">Идут</button><button data-f="past">Прошедшие</button>
           </div>
-          <select id="fmode"><option value="">Любой формат</option><option value="5v5">5 на 5</option><option value="2v2">2 на 2</option><option value="1v1">1 на 1</option></select>
+          <div class="search">${I.search}<input type="search" id="q" aria-label="Поиск турниров" placeholder="Турнир или организатор" value="${esc(homeState.q)}"></div>
+          <select id="fmode" aria-label="Формат турнира"><option value="">Любой формат</option><option value="5v5">5 на 5</option><option value="2v2">2 на 2</option><option value="1v1">1 на 1</option></select>
         </div>
         <div id="grid">${skeleton()}</div>
       </div></section>`;
     setTitle('');
-    $('#toList').onclick = e => { e.preventDefault(); $('#list').scrollIntoView(); };
+    $('#toList').onclick = e => {
+      e.preventDefault();
+      $('#catalog-title').focus({ preventScroll: true });
+      $('#list').scrollIntoView();
+    };
     if (api.me) drawDashboard();
     $('#fmode').value = homeState.mode;
     api.stats().then(s => { const b = $$('#stats b'); if (b.length) { b[0].textContent = s.tournaments; b[1].textContent = s.teams; b[2].textContent = s.players; } }).catch(() => {});
     let list = [];
     try { list = await api.listTournaments('public'); } catch (e) { $('#grid').innerHTML = `<div class="notice bad">Не удалось загрузить турниры: ${esc(e.message)}</div>`; return; }
     const draw = () => {
-      $$('#fseg button').forEach(b => b.classList.toggle('on', b.dataset.f === homeState.filter));
+      $$('#fseg button').forEach(button => {
+        const selected = button.dataset.f === homeState.filter;
+        button.classList.toggle('on', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
       const q = homeState.q.trim().toLowerCase();
       let l = list.filter(t => (!q || t.title.toLowerCase().includes(q) || (t.organizer_nickname || '').toLowerCase().includes(q)) && (!homeState.mode || t.mode === homeState.mode));
       const f = homeState.filter;
