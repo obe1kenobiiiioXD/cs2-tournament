@@ -509,6 +509,7 @@
           <div>
             <div class="row" style="gap:8px">${stageBadge(t)}<span class="badge">${esc(t.mode)}</span><span class="badge">${esc(fmtName(t))}</span>${t.stage === 'registration' && t.reg_closes_at ? `<span class="badge">Регистрация до ${esc(fmtDate(t.reg_closes_at))}</span>` : ''}${t.checkin_minutes ? `<span class="badge">Чек-ин за ${t.checkin_minutes} мин</span>` : ''}<button class="btn sm ghost share" id="shareT" title="Поделиться ссылкой">${I.share}Поделиться</button></div>
             <h1>${esc(t.title)}</h1>
+            ${t.verified_only ? `<p class="hint">Для участия нужна привязка: ${esc((t.verified_platforms || []).length === 2 ? 'Telegram и Discord' : t.verified_platforms?.[0] === 'telegram' ? 'Telegram' : t.verified_platforms?.[0] === 'discord' ? 'Discord' : 'Telegram или Discord')}.</p>` : ''}
             <div class="org">Организатор: <a href="#/u/${esc(t.organizer_steam_id)}" class="row" style="gap:6px">${avatar({ avatar_url: t.organizer_avatar, nickname: t.organizer_nickname, steam_id: t.organizer_steam_id }, 'sm')}<b style="color:var(--text);font-weight:500">${esc(t.organizer_nickname)}</b></a></div>
             <div class="kfacts">
               <div><span>Старт</span><b>${['registration', 'closed'].includes(t.stage) && new Date(t.starts_at) > Date.now() ? `<span title="${esc(fmtDate(t.starts_at))}">через ${countdown(t.starts_at)}</span>` : esc(fmtDate(t.starts_at))}</b></div>
@@ -655,6 +656,22 @@
   // ---------- вкладка «Команды» ----------
   async function tabTeams(el, c) {
     const { t, teams, me, myTeam, canManage } = c;
+    const canContact = !api.demo && me?.id === t.organizer_id && t.status === 'published';
+    const contact = (team, member) => {
+      const recipient = esc(member ? member.nickname : team.name);
+      form(member ? 'Сообщение игроку ' + recipient : 'Сообщение команде ' + recipient,
+        '<div class="field"><label class="f" for="organizer-message">Сообщение</label><textarea id="organizer-message" name="message" maxlength="600" required></textarea><p class="hint">Бот доставит сообщение тем, кто разрешил сообщения организаторов в профиле.</p></div>',
+        'Отправить', async data => {
+          const queued = await act(async () => {
+            const count = await api.contactTournamentTeam(t.id, team.id, member?.user_id, data.message);
+            if (!count) throw new Error('У выбранных получателей выключены сообщения от организаторов.');
+            return count;
+          });
+          if (queued === false) return false;
+          toast('Получателей в очереди: ' + queued);
+          return true;
+        });
+    };
     const agents = tCache.agents || [], invites = tCache.invites || [];
     if (!teams.length && !agents.length) { el.innerHTML = `<div class="empty"><div class="head">Пока никого</div>${regOpen(t) ? 'Станьте первыми — регистрация открыта.' : 'Регистрация ещё не началась или уже закрыта.'}</div>`; return; }
     let contacts = {};
@@ -681,10 +698,12 @@
           return `<li>${avatar(m, 'sm')}<a class="nm" href="#/u/${esc(m.steam_id)}">${esc(m.nickname)}</a>
             ${m.faceit_level ? `<span class="lvl l${m.faceit_level}" title="FACEIT ${m.faceit_level}">${m.faceit_level}</span>` : ''}
             ${t.team_size > 1 ? `<span class="role ${m.role === 'captain' ? 'cap' : ''}">${{ captain: 'Капитан', player: 'Игрок', sub: 'Запас' }[m.role]}</span>` : ''}
+            ${canContact && m.user_id !== me.id ? `<button class="btn sm ghost" data-contact-member="${esc(tm.id)}|${esc(m.user_id)}" aria-label="Написать игроку ${esc(m.nickname)}">Написать</button>` : ''}
             ${ctl && m.role !== 'captain' && t.team_size > 1 ? `<button class="btn sm ghost" data-cap="${esc(tm.id)}|${esc(m.user_id)}" title="Сделать капитаном">★</button><button class="btn sm ghost danger" data-kick="${esc(tm.id)}|${esc(m.user_id)}" title="Исключить">✕</button>` : ''}</li>
             ${ct && (ct.discord || ct.telegram) ? `<li style="padding-top:0;padding-left:50px;font-size:12px;color:var(--muted)">${ct.discord ? 'Discord: ' + esc(ct.discord) : ''}${ct.discord && ct.telegram ? ' · ' : ''}${ct.telegram ? 'Telegram: ' + esc(ct.telegram) : ''}</li>` : ''}`;
         }).join('');
         let foot = '';
+        if (canContact && t.team_size > 1 && tm.members.some(m => m.user_id !== me.id)) foot += `<button class="btn sm" data-contact-team="${esc(tm.id)}">Написать команде</button>`;
         if (cap && t.team_size > 1) foot += `<span class="hint" style="margin:0">Код:</span><span class="code" data-code="${esc(tm.id)}">••••••••</span><button class="btn sm" data-show-code="${esc(tm.id)}">Показать</button><button class="btn sm" data-edit="${esc(tm.id)}">Изменить</button>`;
         if (mine && !cap) foot += `<button class="btn sm danger" data-leave="${esc(tm.id)}">Покинуть команду</button>`;
         if (cap && regOpen(t)) foot += `<button class="btn sm danger" data-disband="${esc(tm.id)}">${t.team_size > 1 ? 'Распустить' : 'Отменить участие'}</button>`;
@@ -714,6 +733,14 @@
       $$('[data-leave]', el).forEach(b => b.onclick = async () => { if (await ask('Покинуть команду?', { ok: 'Покинуть', danger: true }) && await act(() => api.leaveTeam(b.dataset.leave), 'Вы покинули команду')) refreshT(); });
       $$('[data-disband]', el).forEach(b => b.onclick = async () => { if (await ask('Распустить команду? Все игроки выйдут из неё.', { ok: 'Распустить', danger: true }) && await act(() => api.disbandTeam(b.dataset.disband), 'Готово')) refreshT(); });
       $$('[data-remove]', el).forEach(b => b.onclick = async () => { if (await ask('Удалить команду из турнира?', { ok: 'Удалить', danger: true }) && await act(() => api.disbandTeam(b.dataset.remove), 'Команда удалена')) refreshT(); });
+      $$('[data-contact-team]', el).forEach(button => button.onclick = () => {
+        contact(teams.find(team => team.id === button.dataset.contactTeam));
+      });
+      $$('[data-contact-member]', el).forEach(button => button.onclick = () => {
+        const [teamId, memberId] = button.dataset.contactMember.split('|');
+        const team = teams.find(entry => entry.id === teamId);
+        contact(team, team.members.find(member => member.user_id === memberId));
+      });
       $$('[data-kick]', el).forEach(b => b.onclick = async () => { const [tm, u] = b.dataset.kick.split('|'); if (await ask('Исключить игрока из команды?', { ok: 'Исключить', danger: true }) && await act(() => api.kick(tm, u), 'Игрок исключён')) refreshT(); });
       $$('[data-cap]', el).forEach(b => b.onclick = async () => { const [tm, u] = b.dataset.cap.split('|'); if (await ask('Передать капитанство этому игроку?') && await act(() => api.makeCaptain(tm, u), 'Капитан изменён')) refreshT(); });
       $$('[data-inv]', el).forEach(b => b.onclick = async () => { b.disabled = true; if (await act(() => api.invitePlayer(myTeam.id, b.dataset.inv), 'Приглашение отправлено')) refreshT(); else b.disabled = false; });
@@ -958,6 +985,7 @@
   // ---------- форма турнира (создание и редактирование) ----------
   function tournamentForm(box, t, onSubmit, submitLabel) {
     t = { ...(t && t.id ? {} : { mode: '5v5', max_teams: 16, max_subs: 1, region: 'RU / СНГ', map_pool: MAPS.slice(0, 7), bo_default: 1, bo_semifinal: 3, bo_final: 3, entry_fee: 'Бесплатно', format: 'single', group_count: 2, group_advance: 2, checkin_minutes: null }), ...(t || {}) };
+    const platforms = t.verified_platforms || [];
     const fmt = t.format || 'single';
     const noPick = t.mode === '1v1' && t.map_pool.length < 5;
     const aimMap = noPick ? (t.map_pool[0] || '') : '';
@@ -973,6 +1001,15 @@
         </div>
         <div class="field"><label class="f">Чек-ин перед стартом</label><select name="checkin_minutes">${[['', 'Без чек-ина'], [15, 'За 15 минут'], [30, 'За 30 минут'], [60, 'За 1 час'], [120, 'За 2 часа']].map(([v, l]) => `<option value="${v}" ${String(v) === String(t.checkin_minutes ?? '') ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <div class="hint">Капитаны подтверждают участие на сайте. В сетку попадут только подтвердившие — неявки не испортят турнир.</div></div>
+        <div class="field">
+          <label class="check-option"><input type="checkbox" name="verified_only" aria-controls="verified-platforms" ${t.verified_only ? 'checked' : ''}> Только верифицированные</label>
+          <fieldset id="verified-platforms" class="verification-options" ${t.verified_only ? '' : 'hidden disabled'}>
+            <legend>Обязательная привязка</legend>
+            <label class="check-option"><input type="checkbox" name="verified_platform" value="telegram" ${platforms.includes('telegram') ? 'checked' : ''}> Telegram</label>
+            <label class="check-option"><input type="checkbox" name="verified_platform" value="discord" ${platforms.includes('discord') ? 'checked' : ''}> Discord</label>
+            <div class="hint">Без выбора подойдёт любой из двух. Если выбраны оба, понадобятся обе привязки.</div>
+          </fieldset>
+        </div>
         <div class="field"><label class="f">Описание</label><textarea name="description" maxlength="4000" placeholder="Для кого турнир, расписание, трансляция…">${esc(t.description || '')}</textarea></div>
         <div class="field"><label class="f">Правила</label><textarea name="rules" maxlength="8000" placeholder="Античит, опоздания, споры…">${esc(t.rules || '')}</textarea></div>
       </div>
@@ -1012,6 +1049,11 @@
       <div class="row" style="padding-top:18px"><button class="btn pri lg">${submitLabel}</button></div>
     </form>`;
     const f = $('form', box);
+    const verifiedOnly = f.elements.namedItem('verified_only');
+    const platformOptions = $('#verified-platforms', box);
+    verifiedOnly.onchange = () => {
+      platformOptions.hidden = platformOptions.disabled = !verifiedOnly.checked;
+    };
     const syncMode = () => {
       const m = f.mode.value, solo = m === '1v1', none = solo && f.pick.value === 'none';
       $('#subsBox', box).classList.toggle('hidden', solo);
@@ -1042,6 +1084,8 @@
         bo_default: Number(v.bo_default), bo_semifinal: Number(v.bo_semifinal), bo_final: Number(v.bo_final),
         map_pool: maps, prize: v.prize, entry_fee: v.entry_fee, banner_url: v.banner_url, contact_url: v.contact_url,
         format: v.format, group_count: Number(v.group_count), group_advance: Number(v.group_advance), checkin_minutes: v.checkin_minutes ? Number(v.checkin_minutes) : '',
+        verified_only: verifiedOnly.checked,
+        verified_platforms: verifiedOnly.checked ? new FormData(f).getAll('verified_platform') : [],
       });
       btn.disabled = false;
     };
@@ -1101,9 +1145,10 @@
   async function renderBotLinks(box) {
     const title = '<h2 class="box-title" id="bot-links-title">Боты и напоминания</h2>';
     box.innerHTML = title + '<p class="hint" role="status">Проверяю привязки…</p>';
-    let links;
+    let links, preferences = {};
     try {
       links = await api.botLinks();
+      preferences = await api.botContactPreferences().catch(() => null);
     } catch {
       box.innerHTML = title + '<p class="hint" role="status">Боты пока недоступны. Попробуйте позже.</p>';
       return;
@@ -1116,11 +1161,26 @@
       const link = destination ? ` <a href="${esc(destination)}" target="_blank" rel="noopener" style="color:var(--accent)">${platform === 'telegram' ? 'Открыть бота' : 'Добавить на сервер'}</a>` : '';
       return `<div class="bot-link-row">
         <div><b>${name}</b>${link}<div class="hint" style="margin:0">${connected ? (links[platform] ? 'Напоминания включены' : 'Аккаунт привязан, напоминания выключены') : (available ? 'Аккаунт не привязан' : 'Подключение готовится')}</div></div>
+        ${connected && preferences ? `<label class="check-option"><input type="checkbox" data-bot-contact="${platform}" aria-label="Сообщения от организаторов в ${name}" ${preferences[platform] ? 'checked' : ''}> Сообщения от организаторов</label>` : ''}
         <button class="btn sm" type="button" data-bot="${platform}" ${available ? '' : 'disabled'} aria-label="${connected ? 'Отключить' : 'Получить код для'} ${name}">${connected ? 'Отключить' : 'Получить код'}</button>
       </div>`;
     }).join('') + '<p class="hint" role="status" data-bot-status></p><button class="btn sm ghost" type="button" data-bot-refresh>Обновить статус</button>';
     const status = $('[data-bot-status]', box);
     $('[data-bot-refresh]', box).onclick = () => renderBotLinks(box);
+    $$('[data-bot-contact]', box).forEach(input => input.onchange = async () => {
+      const platform = input.dataset.botContact;
+      input.disabled = true;
+      status.textContent = '';
+      try {
+        await api.setBotContactPreference(platform, input.checked);
+        status.textContent = 'Настройка сохранена.';
+      } catch (e) {
+        input.checked = !input.checked;
+        status.textContent = e.message;
+      } finally {
+        input.disabled = false;
+      }
+    });
     $$('[data-bot]', box).forEach(button => button.onclick = async () => {
       const platform = button.dataset.bot;
       button.disabled = true;

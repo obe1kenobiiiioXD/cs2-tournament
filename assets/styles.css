@@ -657,3 +657,9 @@ label.btn { cursor: pointer; }
 }
 .bot-panel [data-bot-status]:empty { display: none; }
 .bot-panel [data-bot-refresh] { margin-top: 9px; }
+
+/* Tournament verification and bot message controls */
+.check-option { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; }
+.check-option input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--accent); }
+.verification-options { margin: .65rem 0 0; padding: .5rem .75rem; border: 1px solid var(--line); }
+.verification-options .check-option + .check-option { margin-left: .85rem; }

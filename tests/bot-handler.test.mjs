@@ -79,6 +79,7 @@ test('cron authenticates, sends provider messages, and records blocked delivery'
         { ...base, platform: 'telegram', link_id: 'tg' },
         { ...base, platform: 'discord', link_id: 'dc' },
       ];
+      if (name === '_bot_claim_team_notices') return [];
       assert.equal(name, '_bot_finish_reminder');
       assert.equal(args.p_claim_token, 'lease');
       calls.push([args.p_link_id, args.p_result]);
@@ -117,4 +118,36 @@ test('production Discord handler defers a private reply and edits it after verif
   await task;
   assert.match(reply.content, /Аккаунт привязан/);
   assert.deepEqual(reply.allowed_mentions.parse, []);
+});
+
+test('organizer notice uses the private delivery queue and suppresses Discord mentions', async () => {
+  const calls = [];
+  let sent;
+  const handler = createBotHandler({
+    env,
+    fetcher: async (url, opts) => {
+      if (url.endsWith('/users/@me/channels')) {
+        assert.equal(JSON.parse(opts.body).recipient_id, '42');
+        return Response.json({ id: '44' });
+      }
+      assert.match(url, /\/channels\/44\/messages$/);
+      sent = JSON.parse(opts.body);
+      return Response.json({ id: '55' });
+    },
+    rpc: async (name, args) => {
+      calls.push([name, args]);
+      if (name === '_bot_claim_reminders') return [];
+      if (name === '_bot_claim_team_notices') return [{
+        tournament_id: 'tid', title: 'CS2', message: '@everyone Игра в 19:00',
+        platform: 'discord', external_id: '42', notice_id: 'notice', link_id: 'link', claim_token: 'lease',
+      }];
+    },
+  });
+  const result = await handler(request('reminders', {}, { 'x-organizm-cron-secret': 'test-cron' }));
+  assert.deepEqual(await result.json(), { sent: 1, retry: 0, blocked: 0 });
+  assert.match(sent.content, /Сообщение организатора турнира «CS2»[\s\S]+@everyone Игра в 19:00/);
+  assert.deepEqual(sent.allowed_mentions, { parse: [] });
+  assert.deepEqual(calls.at(-1), ['_bot_finish_team_notice', {
+    p_notice_id: 'notice', p_link_id: 'link', p_claim_token: 'lease', p_result: 'sent',
+  }]);
 });

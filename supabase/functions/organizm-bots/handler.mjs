@@ -62,7 +62,9 @@ async function post(fetcher, url, data, headers = {}) {
 }
 
 async function deliver(row, env, fetcher) {
-  const text = formatReminder(row, env.SITE_URL, env.BOT_TIME_ZONE || 'Europe/Moscow');
+  const text = row.notice_id
+    ? 'Сообщение организатора турнира «' + row.title + '»\n\n' + row.message + '\n\n' + env.SITE_URL + '#/t/' + row.tournament_id
+    : formatReminder(row, env.SITE_URL, env.BOT_TIME_ZONE || 'Europe/Moscow');
   if (row.platform === 'telegram') {
     if (!env.TELEGRAM_BOT_TOKEN) return 'retry';
     const url = 'https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage';
@@ -92,16 +94,20 @@ async function deliver(row, env, fetcher) {
 }
 
 async function runReminders(env, rpc, fetcher) {
-  const claimed = await rpc('_bot_claim_reminders') || [];
+  const reminders = await rpc('_bot_claim_reminders') || [];
+  const notices = await rpc('_bot_claim_team_notices') || [];
+  const claimed = [...reminders, ...notices];
   const counts = { sent: 0, retry: 0, blocked: 0 };
   for (let start = 0; start < claimed.length; start += 5) {
     await Promise.all(claimed.slice(start, start + 5).map(async row => {
       // If a provider times out, the lease allows a later attempt.
       const result = await deliver(row, env, fetcher).catch(() => 'retry');
-      await rpc('_bot_finish_reminder', {
-        p_link_id: row.link_id, p_tournament_id: row.tournament_id,
-        p_claim_token: row.claim_token, p_result: result,
-      });
+      const outcome = { p_link_id: row.link_id, p_claim_token: row.claim_token, p_result: result };
+      if (row.notice_id) {
+        await rpc('_bot_finish_team_notice', { ...outcome, p_notice_id: row.notice_id });
+      } else {
+        await rpc('_bot_finish_reminder', { ...outcome, p_tournament_id: row.tournament_id });
+      }
       counts[result]++;
     }));
   }

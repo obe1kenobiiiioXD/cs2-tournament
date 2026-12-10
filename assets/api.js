@@ -149,7 +149,7 @@
         return unwrap(await q);
       },
       async getTournament(id) {
-        const [t, teams, members, matches, ann, agents, invites] = await Promise.all([
+        const [t, teams, members, matches, ann, agents, invites, verification] = await Promise.all([
           sb.from('tournament_cards').select('*').eq('id', id).maybeSingle(),
           sb.from('teams').select(TEAM_COLS).eq('tournament_id', id).order('created_at'),
           sb.from('team_members').select(`team_id,user_id,role,joined_at,profile:profiles(${MINI_PROFILE})`).eq('tournament_id', id),
@@ -157,12 +157,13 @@
           sb.from('announcements').select('*').eq('tournament_id', id).order('created_at', { ascending: false }),
           sb.from('free_agents').select(`user_id,note,created_at,profile:profiles(${MINI_PROFILE})`).eq('tournament_id', id).order('created_at'),
           sb.from('team_invites').select('team_id,user_id,created_at').eq('tournament_id', id),
+          sb.from('tournaments').select('verified_only,verified_platforms').eq('id', id).maybeSingle(),
         ]);
         const tour = unwrap(t);
         if (!tour) return null;
         const tms = unwrap(teams);
         return {
-          t: tour, teams: shapeTeams(tms, unwrap(members)), matches: unwrap(matches), announcements: unwrap(ann),
+          t: { ...tour, ...unwrap(verification) }, teams: shapeTeams(tms, unwrap(members)), matches: unwrap(matches), announcements: unwrap(ann),
           agents: unwrap(agents).map(a => ({ ...a.profile, user_id: a.user_id, note: a.note, created_at: a.created_at })),
           invites: unwrap(invites),
         };
@@ -172,8 +173,8 @@
         const rows = unwrap(await sb.from('profile_contacts').select('*').in('user_id', userIds));
         return Object.fromEntries(rows.map(r => [r.user_id, r]));
       },
-      createTournament: p => rpc('create_tournament', { p }),
-      updateTournament: (id, p) => rpc('update_tournament', { t: id, p }),
+      createTournament: p => rpc('create_tournament_with_verification', { p }),
+      updateTournament: (id, p) => rpc('update_tournament_with_verification', { t: id, p }),
       setStage: (id, stage) => rpc('set_stage', { t: id, new_stage: stage }),
       moderate: (id, status, note) => rpc('moderate_tournament', { t: id, new_status: status, note: note || null }),
       deleteTournament: id => rpc('delete_tournament', { t: id }),
@@ -238,6 +239,11 @@
       async myContacts() { return me ? (unwrap(await sb.from('profile_contacts').select('*').eq('user_id', me.id).maybeSingle()) || {}) : {}; },
       async updateProfile(p) { await rpc('update_profile', { p }); await loadMe(); },
       botLinks: () => rpc('bot_links'),
+      botContactPreferences: () => rpc('bot_contact_preferences'),
+      setBotContactPreference: (platform, enabled) => rpc('set_bot_contact_preference', { p_platform: platform, p_enabled: enabled }),
+      contactTournamentTeam: (id, team, member, message) => rpc('contact_tournament_team', {
+        p_tournament: id, p_team: team, p_member: member || null, p_message: message,
+      }),
       botDestinations: {
         telegram: /^[A-Za-z0-9_]{5,32}$/.test(cfg.TELEGRAM_BOT_USERNAME || '') ? 'https://t.me/' + cfg.TELEGRAM_BOT_USERNAME : '',
         discord: /^[0-9]{17,21}$/.test(cfg.DISCORD_APPLICATION_ID || '')
@@ -432,6 +438,7 @@
     }
     function joinTeamCore(tm, u) {
       const t = T(tm.tournament_id); needReg(t);
+      if (t.verified_only) fail('Привязка аккаунтов доступна только на основном сайте');
       db.members.some(z => z.tournament_id === t.id && z.user_id === u.id) && fail('Вы уже состоите в команде этого турнира');
       const cnt = db.members.filter(z => z.team_id === tm.id).length;
       cnt >= t.team_size + t.max_subs && fail('В команде нет свободных мест');
@@ -446,7 +453,7 @@
       for (const m of ms) m.role = m.user_id === tm.captain_id ? 'captain' : ++i <= t.team_size - 1 ? 'player' : 'sub';
     }
     function applyT(t, p) {
-      const keys = ['title', 'description', 'rules', 'prize', 'entry_fee', 'region', 'banner_url', 'contact_url', 'starts_at', 'reg_closes_at', 'max_teams', 'max_subs', 'bo_default', 'bo_semifinal', 'bo_final', 'map_pool', 'mode', 'format', 'group_count', 'group_advance', 'checkin_minutes'];
+      const keys = ['title', 'description', 'rules', 'prize', 'entry_fee', 'region', 'banner_url', 'contact_url', 'starts_at', 'reg_closes_at', 'max_teams', 'max_subs', 'bo_default', 'bo_semifinal', 'bo_final', 'map_pool', 'mode', 'format', 'group_count', 'group_advance', 'checkin_minutes', 'verified_only', 'verified_platforms'];
       if (p.mode && p.mode !== t.mode && db.teams.some(x => x.tournament_id === t.id)) fail('Режим нельзя менять, когда уже есть команды');
       if (p.format && p.format !== t.format && db.matches.some(m => m.tournament_id === t.id)) fail('Формат сетки нельзя менять, когда сетка уже создана');
       const newMode = p.mode || t.mode;
@@ -537,6 +544,7 @@
 
       async createTeam(tid, x) {
         const m = needMe(), t = T(tid); needReg(t);
+        if (t.verified_only) fail('Привязка аккаунтов доступна только на основном сайте');
         db.members.some(z => z.tournament_id === tid && z.user_id === m.id) && fail('Вы уже состоите в команде этого турнира');
         db.teams.filter(z => z.tournament_id === tid).length >= t.max_teams && fail('Все места в турнире заняты');
         (x.name || '').trim().length >= 2 || fail('Название — минимум 2 символа');
