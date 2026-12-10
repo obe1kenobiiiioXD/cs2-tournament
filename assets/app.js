@@ -154,7 +154,7 @@
     bg.className = 'modal-bg'; bg.id = 'modal';
     bg.innerHTML = `<div class="modal ${wide ? '' : 'sm'}" role="dialog" aria-modal="true"><div class="mh"><h3>${title}</h3><button class="x" data-close aria-label="Закрыть">×</button></div><div class="mb">${body}</div></div>`;
     const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); if (onClose && !bg._silent) onClose(); };
-    const onKey = e => { if (e.key === 'Escape') close(); };
+    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) close(); };
     bg.addEventListener('mousedown', e => { if (e.target === bg) close(); });
     bg.querySelector('[data-close]').onclick = close;
     document.addEventListener('keydown', onKey);
@@ -536,10 +536,15 @@
     bindCta(c);
     if (soft) window.scrollTo(0, scrollY);
     if (matchId) openMatch(matchId); else if ($('#modal') && $('#modal').dataset.match) closeModal(true);
+    const guide = window.OrganizmGuide;
     if (outcome) {
+      guide?.close();
       $('#replay-loss')?.addEventListener('click', () => showLoss(true));
       showLoss(false);
-    } else scene?.close();
+    } else {
+      scene?.close();
+      guide?.celebrate({ tournament: t, matches, teamId: myTeam?.id, profileId: me?.id });
+    }
   }
 
   function ctaHtml(c, champion) {
@@ -1179,7 +1184,10 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     const [a, b, c, d] = parts;
     const key = a === 't' ? 't/' + b : parts.join('/');
-    if (key !== lastRoute) window.OrganizmElimination?.close();
+    if (key !== lastRoute) {
+      window.OrganizmElimination?.close();
+      window.OrganizmGuide?.close();
+    }
     if (unsub && key !== lastRoute) { unsub(); unsub = null; }
     if (!(a === 't' && c === 'm') && $('#modal')) closeModal(true);
     const switching = key !== lastRoute;
@@ -1188,7 +1196,11 @@
     renderHeader(a === 't' || !a ? 'home' : a);
     if (switching) window.scrollTo(0, 0);
     try {
-      if (!a) return await viewHome();
+      if (!a) {
+        await viewHome();
+        if (lastRoute === '') window.OrganizmGuide?.intro();
+        return;
+      }
       if (a === 't' && b) {
         if (tCache && tCache.t.id === b && !switching) return drawTournament(c === 'm' ? (tCache._tab || 'bracket') : (c || 'overview'), c === 'm' ? d : null, true);
         return await viewTournament(b, c === 'm' ? 'bracket' : (c || 'overview'), c === 'm' ? d : null);
@@ -1220,6 +1232,7 @@
     if (r && r.ok) toast(r.ok);
     window.addEventListener('hashchange', render);
     await render();
+    window.OrganizmGuide?.intro();
     // регистрация закрывается по времени, «через N дней» устаревает — изредка перерисовываем каталог
     setInterval(() => { if (!location.hash || location.hash === '#/') { if (!document.activeElement || !document.activeElement.matches('input')) render(); } }, 120000);
   })();
