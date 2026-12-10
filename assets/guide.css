@@ -60,7 +60,7 @@
 .guide-picture pre {
   padding: 10px 0;
   white-space: pre;
-  font: 700 clamp(6px, 3.35cqw, 9.5px)/1 var(--mono, monospace);
+  font: 700 clamp(6px, 2.75cqw, 9px)/1 var(--mono, monospace);
   color: #ece9ef;
   text-shadow: 0 0 11px var(--accent-line);
 }
@@ -74,7 +74,7 @@
   .organizm-guide { padding: 12px; }
   .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .guide-picture { min-height: 118px; }
-  .guide-picture pre { font-size: clamp(6px, 2.5cqw, 8px); }
+  .guide-picture pre { font-size: clamp(5px, 2.6cqw, 8px); }
   .guide-copy h2 { margin-bottom: 5px; }
   .organizm-guide .btn { min-height: 44px; }
 }
