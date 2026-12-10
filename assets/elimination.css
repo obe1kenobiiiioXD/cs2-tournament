@@ -52,7 +52,7 @@
   white-space: pre;
 }
 .elimination-stage [data-art] { color: #e2d9ff; }
-.elimination-stage [data-caption] { color: #72fce5; }
+.elimination-stage [data-caption] { color: #ed3547; }
 .elimination-stage[data-phase="front"] [data-art] { animation: elimination-approach 650ms cubic-bezier(.15,.55,.42,1) both; }
 .elimination-stage[data-phase="shot"] [data-art] { color: #e6d9fd; }
 .elimination-stage[data-phase="over"] [data-caption] {

@@ -1,7 +1,7 @@
 :root {
   --bg: #0b0b0d; --bg2: #111114; --panel: #151518; --panel2: #1d1d21; --panel3: #28282d; --line: #303036; --line2: #4d4d55;
   --text: #f4f4f5; --muted: #c0c0c5; --dim: #a8a8af;
-  --accent: #72fce5; --accent2: #a7fff0; --accent-dim: rgba(114, 252, 229, .13); --accent-line: rgba(114, 252, 229, .45);
+  --accent: #ed3547; --accent2: #ff6875; --accent-dim: rgba(237, 53, 71, .13); --accent-line: rgba(237, 53, 71, .45);
   --ok: #3fbf74; --warn: #f2a900; --bad: #e0484b; --info: #4ea4dc;
   --ct: #4ea4dc; --t: #e0912f;
   --r: 5px;
@@ -526,7 +526,7 @@ label.btn { cursor: pointer; }
   letter-spacing: -.025em;
 }
 .hero h1 span { color: var(--text); white-space: nowrap; }
-.hero .btn.pri { box-shadow: 0 0 18px rgba(114, 252, 229, .15); }
+.hero .btn.pri { box-shadow: 0 0 18px rgba(237, 53, 71, .15); }
 .hero p { max-width: 39ch; color: var(--muted); font-size: 16px; }
 .hero .row { margin-top: 22px; }
 .hero .btn { height: 42px; padding-inline: 16px; }
@@ -547,7 +547,7 @@ label.btn { cursor: pointer; }
   padding: 18px 0;
   font: 600 1.43cqw/.96 var(--mono);
   color: #e5e5e9;
-  background: linear-gradient(130deg, #a08dff 3%, #e8e8ed 34%, #f8f8fa 59%, #84ffe9 98%);
+  background: linear-gradient(130deg, #a08dff 3%, #e8e8ed 34%, #f8f8fa 59%, #f04455 98%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
   white-space: pre;
