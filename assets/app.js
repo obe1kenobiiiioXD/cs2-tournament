@@ -1077,6 +1077,7 @@
           <div class="card"><div class="box-title">Последние матчи</div>${historyHtml(prof && prof.history)}</div>
           <div class="card"><div class="box-title">Мои турниры (организатор)</div>${mine.length ? `<div class="list">${mine.map(t => `<a class="li" href="#/t/${esc(t.id)}"><span class="grow"><b>${esc(t.title)}</b><span>${esc(fmtDate(t.starts_at))} · ${t.teams_count} / ${t.max_teams}</span></span>${stageBadge(t)}</a>`).join('')}</div>` : '<div class="hint" style="margin:0">Вы ещё не проводили турниров. <a href="#/create" style="color:var(--accent)">Создать первый</a></div>'}</div>
           <div class="card"><div class="box-title">Мои команды</div>${teamsList(prof ? prof.teams : [])}</div>
+          ${api.demo ? '' : '<section class="card bot-panel" id="bot-links" aria-labelledby="bot-links-title"></section>'}
         </div>
         <div class="card"><div class="box-title">Данные для организаторов</div>
           <form id="pf">
@@ -1095,6 +1096,55 @@
       const v = Object.fromEntries(new FormData(e.target));
       if (await act(() => api.updateProfile(v), 'Профиль сохранён')) renderHeader('me');
     };
+    if (!api.demo) renderBotLinks($('#bot-links'));
+  }
+  async function renderBotLinks(box) {
+    const title = '<h2 class="box-title" id="bot-links-title">Боты и напоминания</h2>';
+    box.innerHTML = title + '<p class="hint" role="status">Проверяю привязки…</p>';
+    let links;
+    try {
+      links = await api.botLinks();
+    } catch {
+      box.innerHTML = title + '<p class="hint" role="status">Боты пока недоступны. Попробуйте позже.</p>';
+      return;
+    }
+    const names = { telegram: 'Telegram', discord: 'Discord' };
+    box.innerHTML = title + Object.entries(names).map(([platform, name]) => {
+      const connected = Object.hasOwn(links, platform);
+      const destination = api.botDestinations[platform];
+      const available = connected || Boolean(destination);
+      const link = destination ? ` <a href="${esc(destination)}" target="_blank" rel="noopener" style="color:var(--accent)">${platform === 'telegram' ? 'Открыть бота' : 'Добавить на сервер'}</a>` : '';
+      return `<div class="bot-link-row">
+        <div><b>${name}</b>${link}<div class="hint" style="margin:0">${connected ? (links[platform] ? 'Напоминания включены' : 'Аккаунт привязан, напоминания выключены') : (available ? 'Аккаунт не привязан' : 'Подключение готовится')}</div></div>
+        <button class="btn sm" type="button" data-bot="${platform}" ${available ? '' : 'disabled'} aria-label="${connected ? 'Отключить' : 'Получить код для'} ${name}">${connected ? 'Отключить' : 'Получить код'}</button>
+      </div>`;
+    }).join('') + '<p class="hint" role="status" data-bot-status></p><button class="btn sm ghost" type="button" data-bot-refresh>Обновить статус</button>';
+    const status = $('[data-bot-status]', box);
+    $('[data-bot-refresh]', box).onclick = () => renderBotLinks(box);
+    $$('[data-bot]', box).forEach(button => button.onclick = async () => {
+      const platform = button.dataset.bot;
+      button.disabled = true;
+      status.textContent = '';
+      try {
+        if (Object.hasOwn(links, platform)) {
+          const yes = await ask('Отключить ' + names[platform] + ' и его напоминания?', { ok: 'Отключить' });
+          if (yes) {
+            await api.botUnlink(platform);
+            await renderBotLinks(box);
+          }
+          return;
+        }
+        const code = await api.botCode(platform);
+        const command = platform === 'telegram' ? '/verify ' + code : '/verify code:' + code;
+        status.innerHTML = 'Используйте код в личном чате с ботом. Он действует 10 минут. '
+          + '<code style="overflow-wrap:anywhere">' + esc(command) + '</code>'
+          + '<br>После привязки отправьте <code>/subscribe</code>, чтобы включить напоминания.';
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
   }
   function teamsList(list) {
     if (!list.length) return '<div class="hint" style="margin:0">Вы пока не состоите ни в одной команде. <a href="#/" style="color:var(--accent)">Найти турнир</a></div>';
