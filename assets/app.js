@@ -216,19 +216,16 @@
     app.innerHTML = `
       <section class="hero" aria-labelledby="home-title"><div class="wrap hero-in">
         <div class="hero-copy">
-          <div class="kicker">Counter-Strike 2</div>
-          <h1 id="home-title">Турниры <span>CS2</span></h1>
-          <p>Выбери турнир сообщества, собери команду и зарегистрируйся через Steam.</p>
+          <h1 id="home-title">Турниры по CS2</h1>
+          <p>Выбери турнир сообщества и заяви команду через Steam.</p>
           <div class="row"><a class="btn pri lg" href="#/" id="toList">Найти турнир <span aria-hidden="true">↓</span></a><a class="btn lg" href="#/create">${I.plus}Создать турнир</a></div>
         </div>
-        <div class="hero-monitor">
-          <div class="hero-radar" aria-hidden="true"><i></i><i></i><i></i></div>
-          <dl class="stats" id="stats">
-            <div><dt>Турниры</dt><dd><b>—</b></dd></div>
-            <div><dt>Команды</dt><dd><b>—</b></dd></div>
-            <div><dt>Игроки</dt><dd><b>—</b></dd></div>
-          </dl>
-        </div>
+        <div class="hero-photo" aria-hidden="true"></div>
+        <dl class="stats" id="stats">
+          <div><dt>Турниры</dt><dd><b>—</b></dd></div>
+          <div><dt>Команды</dt><dd><b>—</b></dd></div>
+          <div><dt>Игроки</dt><dd><b>—</b></dd></div>
+        </dl>
       </div></section>
       <section class="section dash hidden" id="dash"><div class="wrap" id="dashIn"></div></section>
       <section class="section catalog" id="list" aria-labelledby="catalog-title"><div class="wrap">
@@ -277,8 +274,8 @@
   }
   function tcard(t) {
     const pct = Math.min(100, Math.round(t.teams_count / t.max_teams * 100));
-    return `<a class="tcard" href="#/t/${esc(t.id)}">
-      <div class="ban">${banner(t)}<div class="bdg">${stageBadge(t)}</div><span class="badge mode">${esc(t.mode)}</span></div>
+    return `<a class="tcard${t.banner_url ? ' has-cover' : ''}" href="#/t/${esc(t.id)}">
+      <div class="ban">${t.banner_url ? banner(t) : ''}<div class="bdg">${stageBadge(t)}</div><span class="badge mode">${esc(t.mode)}</span></div>
       <div class="body">
         <h3>${esc(t.title)}</h3>
         <div class="facts">
