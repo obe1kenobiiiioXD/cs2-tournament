@@ -243,11 +243,23 @@
     app.innerHTML = `
       <section class="hero" aria-labelledby="home-title"><div class="wrap hero-in">
         <div class="hero-copy">
-          <h1 id="home-title">Турниры по CS2</h1>
+          <h1 id="home-title">Турниры по <span>CS2</span></h1>
           <p>Выбери турнир сообщества и заяви команду через Steam.</p>
           <div class="row"><a class="btn pri lg" href="#/" id="toList">Найти турнир <span aria-hidden="true">↓</span></a><a class="btn lg" href="#/create">${I.plus}Создать турнир</a></div>
         </div>
-        <div class="hero-photo" aria-hidden="true"></div>
+        <div class="hero-ascii" aria-hidden="true"><pre>      .-------------------.
+  .-'  #################  '-.
+ / .--. ############# .--. \\
+| |    '###########'     | |
+| |     '#########'      | |
+ \\ '--._ '#######'  _.--' /
+  '-----\\ '#####' /-----'
+         '. ### .'
+           | # |
+           | # |
+        .--'---'--.
+      .'=========== '.
+      '---------------'</pre></div>
         <dl class="stats" id="stats">
           <div><dt>Турниры</dt><dd><b>—</b></dd></div>
           <div><dt>Команды</dt><dd><b>—</b></dd></div>
@@ -304,7 +316,7 @@
       if (f === 'actual') l.sort((a, b) => (b.stage === 'ongoing') - (a.stage === 'ongoing') || a.starts_at.localeCompare(b.starts_at));
       status.textContent = 'Найдено: ' + plural(l.length, 'турнир', 'турнира', 'турниров');
       grid.innerHTML = l.length ? `<div class="tgrid">${l.map(tcard).join('')}</div>`
-        : `<div class="empty"><div class="head">Турниров не найдено</div>Попробуйте другой фильтр — или <a href="#/create" style="color:var(--accent)">создайте свой турнир</a>.</div>`;
+        : `<div class="empty catalog-empty"><pre aria-hidden="true">[ -- ]</pre><h3>Турниров не найдено</h3><p>Попробуй другой фильтр или <a href="#/create">создай свой турнир</a>.</p></div>`;
     };
     $('#q').oninput = e => { homeState.q = e.target.value; draw(); };
     $('#fmode').onchange = e => { homeState.mode = e.target.value; draw(); };

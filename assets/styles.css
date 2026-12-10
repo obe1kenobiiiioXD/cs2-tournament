@@ -1,10 +1,11 @@
 :root {
-  --bg: #151513; --bg2: #191917; --panel: #1e1e1b; --panel2: #252521; --panel3: #30302a; --line: #35352f; --line2: #4a4941;
-  --text: #f1eee8; --muted: #b0ada3; --dim: #a09d93;
-  --accent: #e9af70; --accent2: #f5c48e; --accent-dim: rgba(233, 175, 112, .14); --accent-line: rgba(233, 175, 112, .45);
+  --bg: #101413; --bg2: #141a18; --panel: #18201d; --panel2: #202a26; --panel3: #273530; --line: #34443d; --line2: #495c53;
+  --text: #edf4ee; --muted: #b4c3b9; --dim: #9baca1;
+  --accent: #c9ef9c; --accent2: #defabb; --accent-dim: rgba(201, 239, 156, .13); --accent-line: rgba(201, 239, 156, .45);
   --ok: #3fbf74; --warn: #f2a900; --bad: #e0484b; --info: #4ea4dc;
   --ct: #4ea4dc; --t: #e0912f;
-  --r: 7px;
+  --r: 5px;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --head: 'Oswald', system-ui, sans-serif;
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -23,7 +24,7 @@ main { flex: 1; }
 /* ---------- шапка ---------- */
 .demo-bar { background: #2a2108; border-bottom: 1px solid var(--accent-line); color: #ffd98a; font-size: 13px; text-align: center; padding: 7px 16px; }
 .demo-bar b { color: var(--accent); }
-header.top { position: sticky; top: 0; z-index: 40; background: rgba(21, 21, 19, .97); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+header.top { position: sticky; top: 0; z-index: 40; background: rgba(16, 20, 19, .97); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .top-in { display: flex; align-items: center; gap: 26px; height: 62px; }
 .logo { display: flex; align-items: center; gap: 10px; font-family: var(--head); font-size: 21px; font-weight: 700; letter-spacing: .04em; }
 .logo i { width: 30px; height: 30px; border: 2px solid var(--accent); display: grid; place-items: center; transform: rotate(45deg); }
@@ -468,29 +469,45 @@ label.btn { cursor: pointer; }
 /* ---------- главная и каталог ---------- */
 :focus-visible { outline: 2px solid var(--accent2); outline-offset: 3px; }
 
-.hero { padding-top: 30px; }
+.hero {
+  padding-top: 26px;
+  background: linear-gradient(180deg, #121815, var(--bg));
+}
 .hero-in {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 38px;
+  column-gap: clamp(24px, 5vw, 72px);
   align-items: center;
 }
 .hero-copy { padding: 18px 0; }
 .hero h1 {
   margin-bottom: 14px;
-  font: 700 clamp(40px, 5.3vw, 70px)/1.05 var(--head);
+  font: 700 clamp(38px, 5.6vw, 78px)/1.05 var(--head);
   letter-spacing: -.025em;
 }
+.hero h1 span { color: var(--accent); }
 .hero p { max-width: 39ch; color: var(--muted); font-size: 16px; }
 .hero .row { margin-top: 22px; }
 .hero .btn { height: 42px; padding-inline: 16px; }
 .hero .btn:not(.pri) { background: transparent; }
 .hero .btn:not(.pri):hover { background: var(--panel2); }
-.hero-photo {
+.hero-ascii {
+  display: grid;
+  place-items: center;
   min-height: 238px;
-  border: 1px solid var(--line);
+  overflow: hidden;
+  border: 1px solid var(--line2);
   border-radius: var(--r);
-  background: var(--panel) url("organizm-arena.jpg") center 54% / cover no-repeat;
+  background:
+    repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at center, #23362a, #131c17 74%);
+}
+.hero-ascii pre {
+  padding: 18px 12px;
+  color: var(--accent);
+  font: 600 clamp(11px, 1.7vw, 18px)/1.06 var(--mono);
+  text-shadow: 0 0 16px #bde68b55;
+  user-select: none;
 }
 .stats {
   grid-column: 1 / -1;
@@ -502,7 +519,7 @@ label.btn { cursor: pointer; }
   border-block: 1px solid var(--line);
 }
 .stats div { display: flex; flex-direction: row-reverse; gap: 7px; color: var(--muted); font-size: 13px; }
-.stats b { color: var(--text); font-size: inherit; font-variant-numeric: tabular-nums; }
+.stats b { color: var(--accent); font-family: var(--mono); font-size: inherit; font-variant-numeric: tabular-nums; }
 .catalog h2 { font: 650 clamp(25px, 3vw, 34px)/1.15 var(--body); letter-spacing: -.04em; margin-bottom: 16px; }
 .catalog .filters { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .catalog .seg button { min-height: 32px; }
@@ -525,7 +542,8 @@ label.btn { cursor: pointer; }
   .hero-copy { padding-block: 2px 6px; }
   .hero h1 { margin-bottom: 8px; }
   .hero .row { margin-top: 16px; }
-  .hero-photo { min-height: 112px; }
+  .hero-ascii { min-height: 142px; }
+  .hero-ascii pre { padding-block: 10px; font-size: clamp(10px, 2.8vw, 13px); }
   .stats { margin-top: 0; padding-block: 11px; column-gap: 16px; }
   .catalog .filters { gap: 8px; }
   .catalog .filters .seg { flex: 1 1 100%; }
@@ -569,3 +587,9 @@ label.btn { cursor: pointer; }
   .catalog .seg button, .catalog .filters .search input, .catalog .filters select { min-height: 44px; }
   .catalog .filters .search svg { top: 13px; }
 }
+
+/* ---------- пустой каталог ---------- */
+.catalog-empty { border-color: var(--line2); }
+.catalog-empty pre { font: 650 16px/1.2 var(--mono); color: var(--accent); margin-bottom: 10px; }
+.catalog-empty h3 { margin-bottom: 6px; color: var(--text); font-size: 19px; }
+.catalog-empty a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
