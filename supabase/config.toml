@@ -1,0 +1,7 @@
+project_id = "organizm"
+
+[functions.organizm-bots]
+verify_jwt = false
+
+[functions.steam-auth]
+verify_jwt = false
